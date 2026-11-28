@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 import java.io.IOException;
 
@@ -40,6 +41,12 @@ public class AdminTokenFilter extends OncePerRequestFilter {
     /** Owner-only endpoint prefix: blog post write operations. */
     private static final String PATH_POSTS_PREFIX = "/api/v1/posts";
 
+    /**
+     * Resolves the decoded path inside the application, the same path Spring uses for routing.
+     * Matching the raw request URI would let an encoded path such as /api/v1/messages/%61ll skip the check.
+     */
+    private static final UrlPathHelper PATH_HELPER = new UrlPathHelper();
+
     private final String adminToken;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -68,7 +75,8 @@ public class AdminTokenFilter extends OncePerRequestFilter {
      * @return true if the endpoint requires the admin token
      */
     private boolean isAdminEndpoint(HttpServletRequest request) {
-        String path = request.getRequestURI();
+        // Use the decoded path (not getRequestURI) so encoded characters cannot bypass the check
+        String path = PATH_HELPER.getPathWithinApplication(request);
         String method = request.getMethod();
 
         if (METHOD_GET.equals(method) && PATH_MESSAGES_ALL.equals(path)) {

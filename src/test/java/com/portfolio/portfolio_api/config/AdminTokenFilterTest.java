@@ -92,4 +92,32 @@ class AdminTokenFilterTest {
         verify(filterChain).doFilter(request, response);
         assertThat(response.getStatus()).isEqualTo(HttpStatus.OK.value());
     }
+
+    @Test
+    void should_return401_when_adminPathIsUrlEncoded() throws Exception {
+        // Arrange — "%61" decodes to "a", so Spring routes this to /api/v1/messages/all
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/messages/%61ll");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        // Act
+        filter.doFilter(request, response, filterChain);
+
+        // Assert — the encoded path is still treated as an owner-only endpoint (BUG-04)
+        verify(filterChain, never()).doFilter(request, response);
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED.value());
+    }
+
+    @Test
+    void should_return401_when_postWritePathIsUrlEncoded() throws Exception {
+        // Arrange — "%70" decodes to "p", so this is POST /api/v1/posts
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/%70osts");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        // Act
+        filter.doFilter(request, response, filterChain);
+
+        // Assert — encoded write requests to /posts are blocked too
+        verify(filterChain, never()).doFilter(request, response);
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED.value());
+    }
 }
